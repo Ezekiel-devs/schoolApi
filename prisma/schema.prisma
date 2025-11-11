@@ -1,0 +1,206 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+model Student {
+  id          String     @id @default(cuid())
+  matricule   String     @unique
+  firstName   String
+  lastName    String
+  birthdate   String   
+  phoneParent String
+  gender      Gender     
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  enroll      Enrollment[]
+  
+  @@map("student")
+  Grade Grade[]
+  StudentFee StudentFee[]
+}
+
+model Classroom {
+  id          String        @id @default(cuid())
+  name        String
+  section     Section       @default(ANGLOPHONE)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  enroll      Enrollment[]
+  Teach       Teach[]
+
+  @@map("classroom")
+}
+
+model AcademicYear {
+  id          String        @id @default(cuid())
+  label       String
+  isCurrent   Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  enroll      Enrollment[]
+  sequence    Sequence[]
+
+  @@map("academicyear")
+  StudentFee StudentFee[]
+  Teach Teach[]
+}
+
+model Enrollment {
+  id          String             @id @default(cuid())
+  studentId   String
+  classId     String
+  yearId      String
+  student     Student            @relation(fields: [studentId], references: [id])
+  classroom   Classroom          @relation(fields: [classId], references: [id])
+  year        AcademicYear       @relation(fields: [yearId], references: [id])
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@unique([studentId, classId, yearId])
+}
+
+model Subject {
+  id          String     @id @default(cuid())
+  name        String
+  code        String
+  credit      Int
+  description String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  Teach Teach[]
+  @@map("subject")
+  Grade Grade[]
+}
+
+model Staff {
+  id          String     @id @default(cuid())
+  email       String     @unique
+  password    String
+  firstName   String
+  lastName    String
+  phone       String?
+  address     String?
+  birthdate   String
+  gender      Gender
+  role        Role       @default(TEACHER)
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  Teach Teach[]
+  Grade Grade[]
+
+  @@map("staff")
+  
+}
+
+model Teach {
+  id          String             @id @default(cuid())
+  classId     String
+  subjectId   String
+  staffId     String
+  classroom   Classroom          @relation(fields: [classId], references: [id])
+  subject     Subject            @relation(fields: [subjectId], references: [id])
+  staff       Staff              @relation(fields: [staffId], references: [id])
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  academicYearId String
+  academicYear AcademicYear      @relation(fields: [academicYearId], references: [id])
+
+  @@unique([classId, subjectId, staffId, academicYearId])
+}
+
+model Sequence {
+  id          String     @id @default(cuid())
+  name        String
+  number      Int
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  yearId      String
+  year        AcademicYear       @relation(fields: [yearId], references: [id])
+
+  @@map("sequence")
+  Grade Grade[]
+}
+
+model Grade {
+  id          String             @id @default(cuid())
+  value       Decimal
+  studentId   String
+  subjectId   String
+  staffId     String
+  sequenceId  String
+  student     Student            @relation(fields: [studentId], references: [id])
+  subject     Subject            @relation(fields: [subjectId], references: [id])
+  staff       Staff              @relation(fields: [staffId], references: [id])
+  sequence    Sequence           @relation(fields: [sequenceId], references: [id])
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+}
+
+model StudentFee {
+  id          String             @id @default(cuid())
+  total       Decimal
+  remaining   Decimal
+  description String
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  studentId   String
+  yearId      String
+  student     Student            @relation(fields: [studentId], references: [id])
+  year        AcademicYear       @relation(fields: [yearId], references: [id])
+
+  Payment Payment[]
+  @@map("student_fee")
+}
+
+model Payment {
+  id            String                @id @default(cuid())
+  amount        Decimal
+  datePay       DateTime
+  mode          Mode                  @default(CASH)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  receiptNumber Int                   @unique
+  studentfeeId  String
+  studentfee    StudentFee            @relation(fields: [studentfeeId], references: [id])
+
+  @@map("payment")
+}
+
+enum Gender {
+  Male
+  Female
+}
+
+enum Role {
+  TEACHER
+  CLASS_COORDINATOR
+  DIRECTOR
+  ADMIN
+}
+
+enum Section {
+  ANGLOPHONE
+  FRANCOPHONE
+}
+
+enum Mode {
+  CASH
+  MOMO
+  OM
+  BANK
+}
